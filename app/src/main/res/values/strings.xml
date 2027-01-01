@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">MintQuest</string>
+    <string name="auth_tagline">Learn smart investing, risk-free.</string>
+    <string name="auth_subtitle">Bite-sized lessons in stocks, ETFs, and crypto literacy — plus a $10,000 simulated paper portfolio.</string>
+    <string name="auth_disclaimer">Educational simulation only. Virtual credits have no monetary value. No real money, brokerage, or crypto wallet. Designed for adult learners (18+).</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_learn">Learn</string>
+    <string name="nav_simulate">Simulate</string>
+    <string name="nav_portfolio">Portfolio</string>
+    <string name="nav_leagues">Leagues</string>
+    <string name="paper_trading_badge">Simulated Paper Trading • Virtual USD</string>
+</resources>

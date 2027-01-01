@@ -1,0 +1,6 @@
+{
+  "name": "MintQuest",
+  "description": "Learn smart investing in stocks, ETFs, and crypto literacy through bite-sized lessons, daily quizzes, streaks, simulated paper trading, and friend leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

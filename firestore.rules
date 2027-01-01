@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidLeague(league) {
+      return league is string && (league == 'bronze' || league == 'silver' || league == 'gold' || league == 'diamond');
+    }
+
+    function isValidCategory(category) {
+      return category is string && (category == 'stock' || category == 'etf' || category == 'crypto');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.friendCode is string && data.friendCode.size() >= 4 && data.friendCode.size() <= 12 &&
+             isValidLeague(data.league) &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 1000000 &&
+             data.dailyXp is int && data.dailyXp >= 0 && data.dailyXp <= 100000 &&
+             data.dailyGoalXp is int && data.dailyGoalXp >= 10 && data.dailyGoalXp <= 500 &&
+             data.streakCount is int && data.streakCount >= 0 && data.streakCount <= 10000 &&
+             data.streakFreezeCount is int && data.streakFreezeCount >= 0 && data.streakFreezeCount <= 10 &&
+             data.lastActiveDate is string && data.lastActiveDate.size() <= 16 &&
+             data.lastDailyQuizDate is string && data.lastDailyQuizDate.size() <= 16 &&
+             data.completedLessonIds is list && data.completedLessonIds.size() <= 100 &&
+             (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
+             data.virtualCashUsd is number && data.virtualCashUsd >= 0 && data.virtualCashUsd <= 1000000000 &&
+             data.startingCashUsd is number && data.startingCashUsd > 0 && data.startingCashUsd <= 100000000 &&
+             data.marketDay is int && data.marketDay >= 1 && data.marketDay <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHolding(data, symbol) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 16 && data.symbol == symbol &&
+             isValidCategory(data.category) &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 100000000 &&
+             data.avgCostUsd is number && data.avgCostUsd > 0 && data.avgCostUsd <= 100000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTradeRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 16 &&
+             data.side is string && (data.side == 'buy' || data.side == 'sell') &&
+             isValidCategory(data.category) &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 100000000 &&
+             data.unitPriceUsd is number && data.unitPriceUsd > 0 && data.unitPriceUsd <= 100000000 &&
+             data.totalUsd is number && data.totalUsd > 0 && data.totalUsd <= 1000000000 &&
+             data.realizedPnlUsd is number && data.realizedPnlUsd >= -1000000000 && data.realizedPnlUsd <= 1000000000 &&
+             data.marketDay is int && data.marketDay >= 1 && data.marketDay <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidFriendEntry(data, friendUid) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.friendUid is string && data.friendUid.size() >= 1 && data.friendUid.size() <= 128 && data.friendUid == friendUid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.friendCode is string && data.friendCode.size() >= 4 && data.friendCode.size() <= 12 &&
+             data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32 &&
+             data.friendCode is string && data.friendCode.size() >= 4 && data.friendCode.size() <= 12 &&
+             isValidLeague(data.league) &&
+             data.visibility is string && data.visibility == 'league' &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 1000000 &&
+             data.streakCount is int && data.streakCount >= 0 && data.streakCount <= 10000 &&
+             data.portfolioReturnPercent is number && data.portfolioReturnPercent >= -100 && data.portfolioReturnPercent <= 100000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Private owner-only user profile (PII email strictly isolated here)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'avatarId', 'friendCode', 'league',
+                         'totalXp', 'weeklyXp', 'dailyXp', 'dailyGoalXp',
+                         'streakCount', 'streakFreezeCount', 'lastActiveDate', 'lastDailyQuizDate',
+                         'completedLessonIds', 'virtualCashUsd', 'startingCashUsd', 'marketDay',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'avatarId', 'email', 'friendCode', 'league',
+                         'totalXp', 'weeklyXp', 'dailyXp', 'dailyGoalXp',
+                         'streakCount', 'streakFreezeCount', 'lastActiveDate', 'lastDailyQuizDate',
+                         'completedLessonIds', 'virtualCashUsd', 'startingCashUsd', 'marketDay',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().friendCode == existing().friendCode &&
+                       incoming().startingCashUsd == existing().startingCashUsd &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action: Complete lesson/quiz or update XP/streak
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalXp', 'weeklyXp', 'dailyXp', 'dailyGoalXp', 'league',
+                           'streakCount', 'streakFreezeCount', 'lastActiveDate', 'lastDailyQuizDate',
+                           'completedLessonIds', 'updatedAt'
+                         ]) ||
+                         // Action: Simulated trade / cash update / market day advance / reset
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'virtualCashUsd', 'marketDay', 'updatedAt'
+                         ]) ||
+                         // Action: Update display profile
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'avatarId', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Owner-only simulated holdings
+      match /holdings/{symbol} {
+        allow get: if isValidId(userId) && isValidId(symbol) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(symbol) && isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'symbol', 'category', 'quantity', 'avgCostUsd', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'symbol', 'category', 'quantity', 'avgCostUsd', 'createdAt', 'updatedAt']) &&
+                         isValidHolding(incoming(), symbol);
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(symbol) &&
+                         isValidHolding(incoming(), symbol) &&
+                         isOwner(userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().symbol == existing().symbol &&
+                         incoming().category == existing().category &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'avgCostUsd', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(symbol) && isOwner(userId);
+      }
+
+      // Owner-only immutable trade ledger
+      match /trades/{tradeId} {
+        allow get: if isValidId(userId) && isValidId(tradeId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(tradeId) && isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'symbol', 'side', 'category', 'quantity',
+                           'unitPriceUsd', 'totalUsd', 'realizedPnlUsd', 'marketDay', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'symbol', 'side', 'category', 'quantity',
+                           'unitPriceUsd', 'totalUsd', 'realizedPnlUsd', 'marketDay', 'createdAt'
+                         ]) &&
+                         isValidTradeRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(tradeId) && isOwner(userId);
+      }
+
+      // Owner-only saved friends list
+      match /friends/{friendUid} {
+        allow get: if isValidId(userId) && isValidId(friendUid) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(friendUid) && isOwner(userId) &&
+                         friendUid != request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'friendUid', 'displayName', 'friendCode', 'avatarId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'friendUid', 'displayName', 'friendCode', 'avatarId', 'createdAt']) &&
+                         isValidFriendEntry(incoming(), friendUid);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(friendUid) && isOwner(userId);
+      }
+    }
+
+    // Public non-PII leaderboard entries (strictly owner-writable, zero PII)
+    match /leaderboards/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.visibility == 'league';
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'avatarId', 'friendCode', 'league',
+                         'visibility', 'totalXp', 'weeklyXp', 'streakCount',
+                         'portfolioReturnPercent', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'avatarId', 'friendCode', 'league',
+                         'visibility', 'totalXp', 'weeklyXp', 'streakCount',
+                         'portfolioReturnPercent', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidLeaderboardEntry(incoming()) &&
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().friendCode == existing().friendCode &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'avatarId', 'league', 'totalXp',
+                         'weeklyXp', 'streakCount', 'portfolioReturnPercent', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+  }
+}

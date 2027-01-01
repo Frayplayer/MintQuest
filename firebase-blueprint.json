@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private owner-only user profile, gamification progress, streak state, and virtual paper-trading cash balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "User display name (1-60 chars)." },
+        "avatarId": { "type": "string", "description": "Selected mascot avatar identifier." },
+        "email": { "type": "string", "description": "Optional private user email (PII, owner-only)." },
+        "friendCode": { "type": "string", "description": "Immutable 6-char shareable friend code." },
+        "league": { "type": "string", "enum": ["bronze", "silver", "gold", "diamond"] },
+        "totalXp": { "type": "integer", "description": "Cumulative earned XP." },
+        "weeklyXp": { "type": "integer", "description": "Weekly league XP." },
+        "dailyXp": { "type": "integer", "description": "Today's earned XP." },
+        "dailyGoalXp": { "type": "integer", "description": "Target XP per day." },
+        "streakCount": { "type": "integer", "description": "Current consecutive learning day streak." },
+        "streakFreezeCount": { "type": "integer", "description": "Available streak freeze shields." },
+        "lastActiveDate": { "type": "string", "description": "Last ISO date (YYYY-MM-DD) the user completed a lesson or quiz." },
+        "lastDailyQuizDate": { "type": "string", "description": "Last ISO date (YYYY-MM-DD) the user completed the daily quiz." },
+        "completedLessonIds": { "type": "array", "description": "Bounded list of completed lesson IDs (max 100)." },
+        "virtualCashUsd": { "type": "number", "description": "Available simulated paper cash in USD." },
+        "startingCashUsd": { "type": "number", "description": "Initial simulated paper cash baseline." },
+        "marketDay": { "type": "integer", "description": "User's current simulated market day counter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Immutable server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last updated server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId", "displayName", "avatarId", "friendCode", "league",
+        "totalXp", "weeklyXp", "dailyXp", "dailyGoalXp",
+        "streakCount", "streakFreezeCount", "lastActiveDate", "lastDailyQuizDate",
+        "completedLessonIds", "virtualCashUsd", "startingCashUsd", "marketDay",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Holding": {
+      "title": "Portfolio Holding",
+      "description": "Simulated paper-trading position held by a user for a single ticker symbol.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "category": { "type": "string", "enum": ["stock", "etf", "crypto"] },
+        "quantity": { "type": "number" },
+        "avgCostUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "symbol", "category", "quantity", "avgCostUsd", "createdAt", "updatedAt"]
+    },
+    "TradeRecord": {
+      "title": "Trade Record",
+      "description": "Immutable ledger entry for a simulated buy or sell order.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "side": { "type": "string", "enum": ["buy", "sell"] },
+        "category": { "type": "string", "enum": ["stock", "etf", "crypto"] },
+        "quantity": { "type": "number" },
+        "unitPriceUsd": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "realizedPnlUsd": { "type": "number" },
+        "marketDay": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "symbol", "side", "category", "quantity", "unitPriceUsd", "totalUsd", "realizedPnlUsd", "marketDay", "createdAt"]
+    },
+    "FriendEntry": {
+      "title": "Friend Entry",
+      "description": "Owner-only reference to an added friend by UID and friend code.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "friendUid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "friendCode": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "friendUid", "displayName", "friendCode", "avatarId", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "Public non-PII competitive summary card writable strictly by its owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "friendCode": { "type": "string" },
+        "league": { "type": "string", "enum": ["bronze", "silver", "gold", "diamond"] },
+        "visibility": { "type": "string", "enum": ["league"] },
+        "totalXp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "streakCount": { "type": "integer" },
+        "portfolioReturnPercent": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "displayName", "avatarId", "friendCode", "league",
+        "visibility", "totalXp", "weeklyXp", "streakCount",
+        "portfolioReturnPercent", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and progress document."
+    },
+    "/users/{userId}/holdings/{symbol}": {
+      "schema": { "$ref": "#/entities/Holding" },
+      "description": "Owner-only simulated holdings keyed by asset ticker symbol."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeRecord" },
+      "description": "Owner-only immutable simulated trade history."
+    },
+    "/users/{userId}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "Owner-only saved friends list."
+    },
+    "/leaderboards/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII leaderboard entries scoped by league visibility."
+    }
+  }
+}
